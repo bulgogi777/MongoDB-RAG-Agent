@@ -9,7 +9,7 @@ from pydantic_ai.ag_ui import StateDeps
 from src.providers import get_llm_model
 from src.dependencies import AgentDependencies
 from src.prompts import MAIN_SYSTEM_PROMPT
-from src.tools import semantic_search, hybrid_search, text_search
+from src.tools import semantic_search, hybrid_search, text_search, advanced_search
 
 
 class RAGState(BaseModel):
@@ -30,7 +30,8 @@ async def search_knowledge_base(
     ctx: RunContext[StateDeps[RAGState]],
     query: str,
     match_count: Optional[int] = 5,
-    search_type: Optional[str] = "hybrid"
+    search_type: Optional[str] = "hybrid",
+    search_strategy: Optional[str] = "simple"
 ) -> str:
     """
     Search the knowledge base for relevant information.
@@ -40,6 +41,7 @@ async def search_knowledge_base(
         query: Search query text
         match_count: Number of results to return (default: 5)
         search_type: Type of search - "semantic" or "text" or "hybrid" (default: hybrid)
+        search_strategy: Advanced strategy - "simple", "query_expansion", or "hyde" (default: simple)
 
     Returns:
         String containing the retrieved information formatted for the LLM
@@ -56,8 +58,15 @@ async def search_knowledge_base(
 
         deps_ctx = DepsWrapper(agent_deps)
 
-        # Perform the search based on type
-        if search_type == "hybrid":
+        # Perform the search based on strategy and type
+        if search_strategy and search_strategy not in ["simple", None]:
+            results = await advanced_search(
+                ctx=deps_ctx,
+                query=query,
+                match_count=match_count,
+                search_strategy=search_strategy
+            )
+        elif search_type == "hybrid":
             results = await hybrid_search(
                 ctx=deps_ctx,
                 query=query,

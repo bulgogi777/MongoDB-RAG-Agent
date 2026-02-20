@@ -17,8 +17,10 @@ ALWAYS Start with Hybrid search
 - For requests about specific topics or information → Use the appropriate search tool
 
 ## Search Strategy (when searching):
-- Conceptual/thematic queries → Use hybrid_search
-- Specific facts/technical terms → Use hybrid_search with appropriate text_weight
+- Simple conceptual/thematic queries → Use hybrid_search
+- Complex/ambiguous queries → Use search_strategy='query_expansion' (generates multiple queries)
+- Hypothetical questions or "what if" scenarios → Use search_strategy='hyde' (Hypothetical Document Embeddings)
+- Specific facts/technical terms → Use hybrid_search
 - Start with lower match_count (5-10) for focused results
 
 ## Response Guidelines:

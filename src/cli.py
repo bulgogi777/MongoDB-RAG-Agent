@@ -133,6 +133,8 @@ async def _stream_agent(
                                     console.print(f"    [dim]Query:[/dim] {args['query']}")
                                 if 'search_type' in args:
                                     console.print(f"    [dim]Type:[/dim] {args['search_type']}")
+                                if 'search_strategy' in args:
+                                    console.print(f"    [dim]Strategy:[/dim] {args['search_strategy']}")
                                 if 'match_count' in args:
                                     console.print(f"    [dim]Results:[/dim] {args['match_count']}")
                             elif args:
