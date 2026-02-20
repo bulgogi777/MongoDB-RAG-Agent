@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import OperationFailure
 
 from src.dependencies import AgentDependencies
+from src.retrieval import generate_search_queries, generate_hypothetical_answer
 
 logger = logging.getLogger(__name__)
 
@@ -400,3 +401,64 @@ async def hybrid_search(
             return await semantic_search(ctx, query, match_count)
         except:
             return []
+
+async def advanced_search(
+    ctx: RunContext[AgentDependencies],
+    query: str,
+    match_count: Optional[int] = None,
+    search_strategy: str = "simple"
+) -> List[SearchResult]:
+    """
+    Perform advanced search with different strategies.
+
+    Args:
+        ctx: Agent runtime context
+        query: Search query
+        match_count: Number of results (default: 10)
+        search_strategy: "simple", "query_expansion", or "hyde" (default: simple)
+
+    Returns:
+        List of search results
+    """
+    try:
+        if match_count is None:
+            match_count = ctx.deps.settings.default_match_count
+
+        if search_strategy == "query_expansion":
+            logger.info(f"advanced_search: Using query_expansion for query='{query}'")
+            # Generate 3 variations
+            queries = await generate_search_queries(query, n=3)
+
+            # Execute concurrent searches
+            tasks = [hybrid_search(ctx, q, match_count) for q in queries]
+            results_list = await asyncio.gather(*tasks, return_exceptions=True)
+
+            # Filter successful results
+            valid_results = [r for r in results_list if isinstance(r, list)]
+
+            if not valid_results:
+                logger.warning("All expanded queries failed, falling back to simple search")
+                return await hybrid_search(ctx, query, match_count)
+
+            # Fuse results
+            merged_results = reciprocal_rank_fusion(valid_results)
+            return merged_results[:match_count]
+
+        elif search_strategy == "hyde":
+            logger.info(f"advanced_search: Using HyDE for query='{query}'")
+            # Generate hypothetical answer
+            hypothetical_answer = await generate_hypothetical_answer(query)
+
+            # Use semantic search with hypothetical answer
+            # We use semantic search because HyDE is about semantic similarity
+            return await semantic_search(ctx, hypothetical_answer, match_count)
+
+        else:
+            # Default to simple hybrid search
+            logger.info(f"advanced_search: Using simple hybrid search for query='{query}'")
+            return await hybrid_search(ctx, query, match_count)
+
+    except Exception as e:
+        logger.exception(f"advanced_search_error: query={query}, strategy={search_strategy}, error={str(e)}")
+        # Fallback to simple search
+        return await hybrid_search(ctx, query, match_count)
